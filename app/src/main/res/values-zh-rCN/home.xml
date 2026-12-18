@@ -1,0 +1,11 @@
+<resources>
+    <string name="home_phase_ready">可以开始对话</string>
+    <string name="home_phase_setup">设置 MuseDive</string>
+    <string name="home_phase_off">连接已关闭</string>
+    <string name="home_phase_paused">访问已暂停</string>
+    <string name="home_phase_working">Muse 正在工作</string>
+    <string name="home_send">发送</string>
+    <string name="home_start">准备并等待</string>
+    <string name="avatar_show">显示头像</string>
+    <string name="avatar_hide">收起头像</string>
+</resources>
