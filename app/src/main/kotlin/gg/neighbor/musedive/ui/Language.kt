@@ -57,11 +57,19 @@ object Language {
 fun LanguagePicker(code: String = "01") {
     val context = LocalContext.current
     val activity = LocalActivity.current
-    val language = if (LocalConfiguration.current.locales[0].language == "ja") "ja" else "en"
+    val locale = LocalConfiguration.current.locales[0]
+    val language = when {
+        locale.language == "ja" -> "ja"
+        // Only Simplified Chinese highlights the zh-CN option; Traditional
+        // (Hant script or TW/HK/MO) must not be mistaken for it.
+        locale.language == "zh" && locale.script != "Hant" &&
+            locale.country !in setOf("TW", "HK", "MO") -> "zh-CN"
+        else -> "en"
+    }
     SectionHeading(code, stringResource(R.string.details_language))
     Module {
         Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-            for ((tag, label) in listOf("en" to R.string.language_english, "ja" to R.string.language_japanese)) {
+            for ((tag, label) in listOf("en" to R.string.language_english, "ja" to R.string.language_japanese, "zh-CN" to R.string.language_chinese)) {
                 val active = language == tag
                 Key(
                     stringResource(label),
