@@ -8,7 +8,7 @@ the on-screen text, taps, swipes, types (Japanese and emoji included) and opens 
 
 **[Get MuseDive for Android on GitHub Releases](https://github.com/notef-neighbor/musedive-android/releases)** · [Design](docs/DESIGN.md) · [Tools](docs/API-REFERENCE.md)
 
-This independent community project requires your own Muse. No ESP32 board is needed. To pair with Muse on the same phone, use a trusted Mac and USB cable once. See [Pair with Muse](#pair-with-muse). The app is under development. Check the active screen before asking Muse to perform sensitive actions.
+This independent community project requires your own Muse. No ESP32 board is needed. To pair with Muse on the same phone, use a trusted Mac or Linux computer and USB cable once. See [Pair with Muse](#pair-with-muse). The app is under development. Check the active screen before asking Muse to perform sensitive actions.
 
 **Privacy.** When requested, screen content, screenshots and voice input can be sent to your Muse on Meta's servers. The latest uploaded screen image stays in your Muse until replaced. Exclude sensitive apps in Details. Pause in the notification or disable MuseDive in Android accessibility settings to stop control. Keep pairing files and SDK tokens private.
 
@@ -62,7 +62,7 @@ New voice requests share one dedicated Muse side chat on this installation. Rest
 
 ## Pair with Muse
 
-**Muse on this phone.** Connect the phone to a trusted Mac by USB for the first setup. Follow the [Mac relay instructions](mac-relay/README.md) to register through Muse on this phone without transferring a pairing file.
+**Muse on this phone.** Connect the phone to a trusted Mac or Linux computer by USB for the first setup. Follow the [Mac relay instructions](mac-relay/README.md) or [Linux relay instructions](linux-relay/README.md) to register through Muse on this phone without transferring a pairing file.
 
 **Pairing file (works today).** The pairing script lives in MuseDive for iPhone's repository,
 [github.com/notef-neighbor/musedive-iphone](https://github.com/notef-neighbor/musedive-iphone). It needs a Mac
