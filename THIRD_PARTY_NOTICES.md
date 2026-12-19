@@ -24,6 +24,7 @@ its SDK sources and stating that it was modified.
 | `core/src/main/kotlin/.../pairing/PairingResponder.kt` | `linux/src/musegadget/ble_setup.py` and `linux/src/musegadget/data/ble_helper.swift` from the unmerged pull request #702 (not in commit `6a1630e`), adapted |
 | `core/src/test/kotlin/.../muse/MuseProtocolTest.kt`, `pairing/PairingResponderTest.kt` | The SDK's test vectors `link_pairing_v5.json` and `vm-select-v1.json`, copied |
 | `core/src/test/kotlin/.../muse/MuseNoiseXXResponder.kt` | `linux/src/musegadget/noise/`, translated and modified (test only) |
+| `linux-relay/relay.py` | BlueZ GATT and advertising patterns adapted from `linux/src/musegadget/ble_server.py` and `ble_framing.py` |
 
 ## cacophony test vectors (public domain)
 
