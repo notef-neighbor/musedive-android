@@ -1,5 +1,7 @@
 # MuseDive setup relay for Windows
 
+[한국어](README.ko.md)
+
 A Windows port of [mac-relay](../mac-relay/README.md): pair MuseDive and Muse on one Android phone without a Mac.
 The PC is needed only once, during registration. Afterwards MuseDive talks to Muse over the internet and the PC,
 the USB cable and Bluetooth are no longer involved.
