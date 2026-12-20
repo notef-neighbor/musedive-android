@@ -38,6 +38,8 @@ static class Program
     static async Task<int> Main(string[] args)
     {
         Console.OutputEncoding = Encoding.UTF8;
+        // start.ps1 asks for the radio name before it opens the forward.
+        if (args.Length == 1 && args[0] == "--name") { Console.WriteLine(RadioName() ?? ""); return 0; }
         if (args.Length < 1 || !ushort.TryParse(args[0], out var port)) { Fail("Missing forwarded port."); return 1; }
         _ = Task.Delay(TimeSpan.FromMinutes(5)).ContinueWith(_ => Fail("Timed out after five minutes."));
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; Fail("Cancelled."); };
@@ -61,13 +63,38 @@ static class Program
             Console.WriteLine($"Warning: this PC's Bluetooth name is \"{name}\". Muse will not list it.");
             Console.WriteLine("Run windows-relay\\bt-name.ps1 as administrator, restart Windows, then run the relay again.");
         }
-        await Publish(useManufacturerData: !args.Contains("--no-mfg"));
+        bool mfg = !args.Contains("--no-mfg");
+        if (!await Publish(mfg))
+        {
+            // After an adapter restart Windows can leave advertising stuck without an error. Turning the radio
+            // off and on clears it, and needs no administrator rights.
+            Console.WriteLine("Bluetooth did not start advertising. Turning Bluetooth off and on…");
+            StopAdvertising();
+            if (!await Restart(radio) || !await Publish(mfg))
+                Fail("Cannot advertise. Turn Bluetooth off and on in Windows Settings or restart Windows, then try again.");
+        }
         _ = Task.Run(ReadAndroid);
         await Task.Delay(Timeout.Infinite);
         return 0;
     }
 
-    static async Task Publish(bool useManufacturerData)
+    static async Task<bool> Restart(Windows.Devices.Radios.Radio radio)
+    {
+        try
+        {
+            if (await radio.SetStateAsync(Windows.Devices.Radios.RadioState.Off) != Windows.Devices.Radios.RadioAccessStatus.Allowed)
+                return false;
+            await Task.Delay(3000);
+            if (await radio.SetStateAsync(Windows.Devices.Radios.RadioState.On) != Windows.Devices.Radios.RadioAccessStatus.Allowed)
+                return false;
+            await Task.Delay(5000);
+            return radio.State == Windows.Devices.Radios.RadioState.On;
+        }
+        catch (Exception) { return false; }
+    }
+
+    /// Publishes the setup service and reports whether Windows actually started advertising it.
+    static async Task<bool> Publish(bool useManufacturerData)
     {
         var created = await GattServiceProvider.CreateAsync(ServiceId);
         if (created.Error != BluetoothError.Success) Fail($"Cannot publish setup service ({created.Error}).");
@@ -93,17 +120,12 @@ static class Program
         provider.AdvertisementStatusChanged += (_, e) =>
         {
             if (e.Status == GattServiceProviderAdvertisementStatus.Started) Announce();
-            else if (e.Status == GattServiceProviderAdvertisementStatus.Aborted && e.Error != BluetoothError.Success)
-                Fail($"Cannot advertise ({e.Error}).");
         };
         provider.StartAdvertising(new GattServiceProviderAdvertisingParameters { IsConnectable = true, IsDiscoverable = true });
         // Windows reports no error when the radio refuses to advertise; it only never reaches Started.
-        _ = Task.Delay(TimeSpan.FromSeconds(10)).ContinueWith(_ =>
-        {
-            bool started;
-            lock (Gate) started = announced;
-            if (!started) Fail("Cannot advertise. Turn Bluetooth off and on in Windows Settings, then run the relay again.");
-        });
+        for (int i = 0; i < 40 && provider.AdvertisementStatus != GattServiceProviderAdvertisementStatus.Started; i++)
+            await Task.Delay(200);
+        if (provider.AdvertisementStatus != GattServiceProviderAdvertisementStatus.Started) return false;
 
         // Windows does not let an app set the advertised local name; the manufacturer flag goes out separately.
         if (useManufacturerData)
@@ -113,6 +135,7 @@ static class Program
             publisher = new BluetoothLEAdvertisementPublisher(advertisement);
             publisher.Start();
         }
+        return true;
     }
 
     static void Announce()

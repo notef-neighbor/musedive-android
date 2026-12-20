@@ -35,50 +35,53 @@ Muse credentials stay on the phone, and no pairing file is written.
 
 ## Set up
 
-### 1. Give the Bluetooth radio a gadget name (once, needs a restart)
+### 1. Connect the phone
 
-Muse lists only gadgets whose Bluetooth name starts with `MuseGadget`. Windows does not let an app choose the name it
-advertises: it always uses the radio name, which is the computer name. `bt-name.ps1` gives the radio its own name
-without renaming the computer. In an administrator PowerShell window, from the project root:
+Enable USB debugging in Developer options, connect the phone by USB and authorize this PC.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File windows-relay\bt-name.ps1
-```
+### 2. Run the relay
 
-Then **restart Windows**. Restarting the adapter is not enough: the radio reads the name only when Windows starts.
-The relay prints the name it advertises, and warns when it does not start with `MuseGadget`.
-
-### 2. Connect the phone
-
-Enable USB debugging in Developer options, connect the phone by USB and authorize this PC. `adb devices` must show
-the phone as `device`.
-
-### 3. Run the relay
-
-From the project root in PowerShell:
+Double-click `windows-relay\start.cmd` in File Explorer, or run from the project root in PowerShell:
 
 ```powershell
-$env:ANDROID_SERIAL = '<serial from adb devices>'   # optional; otherwise the script asks
 powershell -ExecutionPolicy Bypass -File windows-relay\start.ps1
 ```
 
-The script builds the relay, opens the ADB forward and waits up to five minutes for MuseDive. No SDK token belongs in
-the terminal.
+The script then does the rest:
+
+- checks that `adb` and the .NET SDK are installed and links to them if not;
+- picks the connected phone (it asks only when several are connected; `ANDROID_SERIAL` overrides);
+- builds the relay;
+- **checks the Bluetooth name.** Muse lists only gadgets whose Bluetooth name starts with `MuseGadget`, and Windows
+  does not let an app choose the name it advertises: it always uses the radio name, which is the computer name. When
+  the name does not fit, the script offers to run `bt-name.ps1`, which gives the radio its own name
+  (`MuseGadget-win`) without renaming the computer. Windows asks for administrator rights. Then **restart Windows**
+  (the radio reads its name only at startup) and run the relay again;
+- keeps the phone screen on while it waits (setup stops if the phone locks) and restores the setting afterwards;
+- opens the ADB forward and waits up to five minutes for MuseDive. If Windows does not start advertising, the relay
+  turns Bluetooth off and on once and tries again.
+
+No SDK token belongs in the terminal.
+
+### 3. Prepare the phone
+
+Make sure MuseDive is set up up to **Pair with Muse**, and that Muse has **Settings › Devices › Allow community
+devices** on. Create or copy the SDK token on the phone.
 
 ### 4. Pair on the phone
 
-1. Keep the phone screen on (the setup stops if the phone locks).
-2. Copy your SDK token on the phone, then in MuseDive tap **Pair with Muse › Use Muse on this phone › Paste and start**.
-3. When MuseDive says to add the device in Muse, open **Muse › Settings › Devices**, add **MuseGadget-win** (the name
-   from step 1; MuseDive's text says `MG-mac` because it was written for the Mac relay). If Muse asks about Wi-Fi,
+1. Copy your SDK token on the phone, then in MuseDive tap **Pair with Muse › Use Muse on this phone › Paste and start**.
+2. When MuseDive says to add the device in Muse, open **Muse › Settings › Devices**, add **MuseGadget-win** (the name
+   the script printed; MuseDive's text says `MG-mac` because it was written for the Mac relay). If Muse asks about Wi-Fi,
    choose **Use current connection**.
-4. Return to MuseDive. It shows "Paired with Muse" and the VM it checked. The relay exits with code 0.
-5. Finish the remaining MuseDive steps and tap **Start**. The notification says "Ready — Muse can use this phone".
+3. Return to MuseDive. It shows "Paired with Muse" and the VM it checked. The relay exits with code 0.
+4. Finish the remaining MuseDive steps and tap **Start**. The notification says "Ready — Muse can use this phone".
 
 ### 5. Clean up
 
 - Unplug USB and turn off USB debugging if you enabled it only for this.
-- Restore the Bluetooth name in an administrator PowerShell window, then restart Windows:
+- After a successful pairing the script offers to restore the Bluetooth name; it takes effect at the next restart.
+  To do it later, run this in an administrator PowerShell window and restart Windows:
 
   ```powershell
   powershell -ExecutionPolicy Bypass -File windows-relay\bt-name.ps1 -Restore
@@ -99,10 +102,11 @@ the terminal.
 
 | What you see | Cause and fix |
 |---|---|
-| Relay warns that the Bluetooth name does not start with `MuseGadget` | Run `bt-name.ps1` as administrator and restart Windows. |
-| Relay exits with "Cannot advertise" | Windows sometimes cannot advertise after the adapter was restarted. Turn Bluetooth off and on in Windows Settings (or restart), then run the relay again. |
+| The script says the Bluetooth name does not start with `MuseGadget` | Accept the rename (or run `bt-name.ps1` as administrator), restart Windows, run the script again. |
+| "Turning Bluetooth off and on" | Windows sometimes cannot advertise after the adapter was restarted; the relay recovers by itself. |
+| Relay exits with "Cannot advertise" | The automatic recovery failed. Turn Bluetooth off and on in Windows Settings or restart Windows, then try again. |
 | Muse says no devices were found | The name does not start with `MuseGadget` yet (see above), or Allow community devices is off. |
-| MuseDive stays on "Waiting for the Mac relay" | The relay is not running, or the phone locked. Tap Cancel in MuseDive, keep the screen on, run the relay, then Paste and start again. |
+| MuseDive stays on "Waiting for the Mac relay" | The relay is not running. Tap Cancel in MuseDive, run the relay, then Paste and start again. |
 | MuseDive says the relay disconnected or timed out | Run the relay again, tap Try again, copy the token again and tap Paste and start. |
 | "Restart pending" while changing the Bluetooth name | Expected: restart Windows. |
 

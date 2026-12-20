@@ -35,51 +35,54 @@ Muse는 가젯을 블루투스 LE로 등록하는데, 폰은 자기 자신이 �
 
 ## 설정 순서
 
-### 1. 블루투스 장치 이름을 가젯 이름으로 바꾸기 (한 번만, 재부팅 필요)
+### 1. 폰 연결
 
-Muse는 블루투스 이름이 `MuseGadget`으로 시작하는 가젯만 목록에 보여 줍니다. Windows는 앱이 광고 이름을 정하지
-못하게 막고 항상 블루투스 장치 이름(기본값은 컴퓨터 이름)을 씁니다. `bt-name.ps1`은 컴퓨터 이름은 그대로 두고
-블루투스 장치에만 이름을 따로 붙입니다. **관리자 권한 PowerShell**에서 프로젝트 최상위 폴더 기준으로 실행합니다.
+개발자 옵션에서 USB 디버깅을 켜고, USB로 연결한 뒤 이 PC를 허용합니다.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File windows-relay\bt-name.ps1
-```
+### 2. 중계 실행
 
-그다음 **Windows를 재부팅**합니다. 블루투스 장치를 껐다 켜는 것만으로는 적용되지 않고, Windows가 시작될 때만 새
-이름을 읽습니다. 중계 프로그램은 실행할 때 광고하는 이름을 보여 주고, `MuseGadget`으로 시작하지 않으면 경고합니다.
-
-### 2. 폰 연결
-
-개발자 옵션에서 USB 디버깅을 켜고, USB로 연결한 뒤 이 PC를 허용합니다. `adb devices`에 폰이 `device`로 보여야
-합니다.
-
-### 3. 중계 실행
-
-프로젝트 최상위 폴더에서 PowerShell로 실행합니다.
+파일 탐색기에서 `windows-relay\start.cmd`를 더블클릭하거나, 프로젝트 최상위 폴더에서 PowerShell로 실행합니다.
 
 ```powershell
-$env:ANDROID_SERIAL = '<adb devices에 나온 시리얼>'   # 선택. 없으면 스크립트가 물어봄
 powershell -ExecutionPolicy Bypass -File windows-relay\start.ps1
 ```
 
-스크립트가 중계 프로그램을 빌드하고 ADB 포워드를 연 뒤 MuseDive를 최대 5분 동안 기다립니다. SDK 토큰은 터미널에
-입력하지 않습니다.
+나머지는 스크립트가 처리합니다.
+
+- `adb`와 .NET SDK가 설치돼 있는지 확인하고, 없으면 설치 링크를 알려 줍니다.
+- 연결된 폰을 자동으로 고릅니다. 여러 대가 연결됐을 때만 묻습니다(`ANDROID_SERIAL`을 지정하면 그 폰을 씀).
+- 중계 프로그램을 빌드합니다.
+- **블루투스 이름을 검사합니다.** Muse는 블루투스 이름이 `MuseGadget`으로 시작하는 가젯만 목록에 보여 줍니다.
+  Windows는 앱이 광고 이름을 정하지 못하게 막고 항상 블루투스 장치 이름(기본값은 컴퓨터 이름)을 씁니다. 이름이
+  맞지 않으면 `bt-name.ps1`을 실행할지 묻습니다. 이 스크립트는 컴퓨터 이름은 그대로 두고 블루투스 장치에만
+  `MuseGadget-win`이라는 이름을 붙입니다. Windows가 관리자 권한을 묻습니다. 그다음 **Windows를 재부팅**하고(블루투스
+  장치는 시작할 때만 이름을 읽음) 중계를 다시 실행합니다.
+- 기다리는 동안 폰 화면이 꺼지지 않게 하고(폰이 잠기면 설정이 멈춤), 끝나면 원래 설정으로 되돌립니다.
+- ADB 포워드를 열고 MuseDive를 최대 5분 동안 기다립니다. Windows가 블루투스 광고를 시작하지 못하면 블루투스를 한 번
+  껐다 켜고 다시 시도합니다.
+
+SDK 토큰은 터미널에 입력하지 않습니다.
+
+### 3. 폰 준비
+
+MuseDive 설정을 **Pair with Muse** 단계까지 마치고, Muse에서 **설정 › 기기 › 커뮤니티 기기 허용**을 켭니다. SDK
+토큰은 폰에서 발급하거나 복사합니다.
 
 ### 4. 폰에서 페어링
 
-1. 폰 화면을 켜 둡니다. 폰이 잠기면 설정이 멈춥니다.
-2. 폰에서 SDK 토큰을 복사한 뒤 MuseDive에서 **Pair with Muse › Use Muse on this phone › Paste and start**를
+1. 폰에서 SDK 토큰을 복사한 뒤 MuseDive에서 **Pair with Muse › Use Muse on this phone › Paste and start**를
    누릅니다.
-3. MuseDive가 Muse에서 기기를 추가하라고 안내하면 **Muse › 설정 › 기기**에서 **MuseGadget-win**(1단계에서 정한
+2. MuseDive가 Muse에서 기기를 추가하라고 안내하면 **Muse › 설정 › 기기**에서 **MuseGadget-win**(스크립트가 보여 준
    이름)을 추가합니다. MuseDive 안내 문구에는 `MG-mac`이라고 나오는데, Mac 중계 기준으로 쓰인 문구입니다. Wi-Fi를
    물으면 **Use current connection**을 고릅니다.
-4. MuseDive로 돌아옵니다. "Muse와 페어링했습니다"와 확인한 VM이 표시되고, 중계 프로그램은 종료 코드 0으로 끝납니다.
-5. MuseDive의 남은 단계를 마치고 **Start**를 누릅니다. 알림에 "Ready — Muse can use this phone"이 뜹니다.
+3. MuseDive로 돌아옵니다. "Muse와 페어링했습니다"와 확인한 VM이 표시되고, 중계 프로그램은 종료 코드 0으로 끝납니다.
+4. MuseDive의 남은 단계를 마치고 **Start**를 누릅니다. 알림에 "Ready — Muse can use this phone"이 뜹니다.
 
 ### 5. 정리
 
 - USB를 뽑고, 이번 설정 때문에 켰던 USB 디버깅을 끕니다.
-- 관리자 권한 PowerShell에서 블루투스 이름을 되돌리고 Windows를 재부팅합니다.
+- 페어링에 성공하면 스크립트가 블루투스 이름을 되돌릴지 묻습니다. 다음 재부팅 때 적용됩니다. 나중에 하려면 관리자
+  권한 PowerShell에서 아래 명령을 실행하고 Windows를 재부팅합니다.
 
   ```powershell
   powershell -ExecutionPolicy Bypass -File windows-relay\bt-name.ps1 -Restore
@@ -101,10 +104,11 @@ powershell -ExecutionPolicy Bypass -File windows-relay\start.ps1
 
 | 증상 | 원인과 해결 |
 |---|---|
-| 블루투스 이름이 `MuseGadget`으로 시작하지 않는다는 경고 | 관리자 권한으로 `bt-name.ps1`을 실행하고 Windows를 재부팅합니다. |
-| "Cannot advertise"로 종료 | 블루투스 장치를 재시작한 뒤 Windows가 광고를 못 하는 경우가 있습니다. Windows 설정에서 블루투스를 껐다 켜거나 재부팅한 뒤 다시 실행합니다. |
+| 블루투스 이름이 `MuseGadget`으로 시작하지 않는다는 안내 | 이름 변경에 동의하고(또는 관리자 권한으로 `bt-name.ps1` 실행) Windows를 재부팅한 뒤 다시 실행합니다. |
+| "Turning Bluetooth off and on" 메시지 | 블루투스 장치를 재시작한 뒤 Windows가 광고를 못 하는 경우가 있습니다. 중계가 스스로 복구합니다. |
+| "Cannot advertise"로 종료 | 자동 복구가 실패했습니다. Windows 설정에서 블루투스를 껐다 켜거나 재부팅한 뒤 다시 시도합니다. |
 | Muse에서 기기를 찾을 수 없다고 나옴 | 이름이 아직 `MuseGadget`으로 시작하지 않거나(위 참고), 커뮤니티 기기 허용이 꺼져 있습니다. |
-| MuseDive가 "Mac 중계를 기다리는 중"에서 멈춤 | 중계 프로그램이 실행 중이 아니거나 폰이 잠겼습니다. MuseDive에서 취소하고, 화면을 켠 채로 중계를 실행한 뒤 다시 Paste and start를 누릅니다. |
+| MuseDive가 "Mac 중계를 기다리는 중"에서 멈춤 | 중계 프로그램이 실행 중이 아닙니다. MuseDive에서 취소하고, 중계를 실행한 뒤 다시 Paste and start를 누릅니다. |
 | MuseDive에 "중계가 끊겼거나 시간이 초과됐습니다"가 나옴 | 중계를 다시 실행하고, 다시 시도를 누른 뒤 토큰을 다시 복사해 Paste and start를 누릅니다. |
 | 블루투스 이름을 바꿀 때 "재부팅 보류" 메시지 | 정상입니다. Windows를 재부팅합니다. |
 
