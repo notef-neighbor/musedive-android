@@ -1,6 +1,6 @@
 # MuseDive for Android
 
-[日本語](README.ja.md)
+[日本語](README.ja.md) · [한국어](README.ko.md)
 
 Talk to Muse and let it use your Android phone. MuseDive registers the phone with your own Muse as a gadget
 ("MuseDive Android") and carries out Muse's `phone.*` commands through an Android accessibility service: it reads
