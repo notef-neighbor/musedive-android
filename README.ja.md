@@ -1,6 +1,6 @@
 # MuseDive for Android
 
-[English](README.md)
+[English](README.md) · [한국어](README.ko.md)
 
 Muse に話しかけると、Muse が Android の電話を操作します。MuseDive は電話を自分の Muse にガジェット
 （「MuseDive Android」）として登録し、Muse の `phone.*` の指示をユーザー補助（アクセシビリティ）サービスで
@@ -68,6 +68,8 @@ Android 13 以降では、Google Play 以外から入れたアプリはそのま
 3. Android の MuseDive で「このスマホの Muse とつなぐ」を開き、[SDK トークン](https://gadgets.muse.ai/settings/sdk-tokens)をコピーし、「貼り付けて開始」を押します。
 4. 案内が出たら同じスマホで Muse を開き、Devices で Allow community devices をオンにして MG-mac を追加します。Wi-Fi を聞かれたら Use current connection を選びます。
 5. MuseDive に戻って登録先を確認します。中継が終了したら USB を抜き、今回オンにした USB デバッグをオフにします。必要に応じて接続を開始します。以降は Mac は不要です。
+
+Mac がない場合は、Bluetooth LE のペリフェラル役に対応した Windows PC で [Windows 用の中継](windows-relay/README.md)を使えます（英語）。
 
 ### Mac がない場合（上級者向け）
 
