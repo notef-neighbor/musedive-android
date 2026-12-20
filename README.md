@@ -64,7 +64,7 @@ New voice requests share one dedicated Muse side chat on this installation. Rest
 
 ## Pair with Muse
 
-**Muse on this phone.** Connect the phone to a trusted Mac by USB for the first setup. Follow the [Mac relay instructions](mac-relay/README.md) to register through Muse on this phone without transferring a pairing file.
+**Muse on this phone.** Connect the phone to a trusted Mac by USB for the first setup. Follow the [Mac relay instructions](mac-relay/README.md) to register through Muse on this phone without transferring a pairing file. Without a Mac, use the [Windows relay](windows-relay/README.md) on a Windows PC whose Bluetooth adapter supports the LE peripheral role.
 
 ### No Mac? Ask Muse about your setup (advanced)
 

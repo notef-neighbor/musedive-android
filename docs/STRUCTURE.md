@@ -14,6 +14,7 @@ Created: 2026-12-16
 | `core/src/testFixtures/` | Fake Muse REST and WebSocket server (fake), Link Control (link), Noise responder (muse), emulator instructions |
 | `app/src/debug/res/xml/` | Debug-only loopback network policy for the link test |
 | `mac-relay/` | One-time Mac Bluetooth relay over USB for Muse and MuseDive on the same Android phone |
+| `windows-relay/` | The same one-time relay for Windows (.NET, WinRT Bluetooth LE) |
 | `avatar/` | Pixel renderer, native builds and pose tests |
 | `app/src/main/kotlin/gg/neighbor/musedive/ui/theme/` | Instrument palette and shared Compose components |
 | `app/src/test/kotlin/gg/neighbor/musedive/ui/` | Roborazzi captures and interaction tests |

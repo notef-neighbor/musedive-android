@@ -69,6 +69,8 @@ Android 13 以降では、Google Play 以外から入れたアプリはそのま
 4. 案内が出たら同じスマホで Muse を開き、Devices で Allow community devices をオンにして MG-mac を追加します。Wi-Fi を聞かれたら Use current connection を選びます。
 5. MuseDive に戻って登録先を確認します。中継が終了したら USB を抜き、今回オンにした USB デバッグをオフにします。必要に応じて接続を開始します。以降は Mac は不要です。
 
+Mac がない場合は、Bluetooth LE のペリフェラル役に対応した Windows PC で [Windows 用の中継](windows-relay/README.md)を使えます（英語）。
+
 ### Mac がない場合（上級者向け）
 
 Muse に SSH と Android Debug Bridge（ADB）のアクセスを許可し、Mac なしでペアリングできたという報告が 1 件あります。利用した機器や接続方法、コマンドは不明で、開発側では再現できていません。アプリ内の自動設定機能ではなく、スマホだけで接続できるかも未確認です。
