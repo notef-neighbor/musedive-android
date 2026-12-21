@@ -7,6 +7,7 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.os.LocaleList
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import gg.neighbor.musedive.core.cue.FinishNotice
@@ -21,6 +22,9 @@ import kotlinx.coroutines.flow.asStateFlow
 class ReplySpeaker(private val context: Context) {
     private val ready = CompletableDeferred<Boolean>()
     private val pending = AtomicInteger(0)
+    // Captured before the first setLanguage call: afterwards the engine's
+    // default voice reflects our last reply, not the user's configuration.
+    private var engineDefaultLocale: Locale? = null
     private val _speaking = MutableStateFlow(false)
     val speaking: StateFlow<Boolean> = _speaking.asStateFlow()
     private val audio = context.getSystemService(AudioManager::class.java)
@@ -46,9 +50,39 @@ class ReplySpeaker(private val context: Context) {
             _speaking.value = true
             audio.requestAudioFocus(focus)
         }
-        tts.language = if (JAPANESE.containsMatchIn(text)) Locale.JAPANESE else Locale.getDefault()
+        tts.language = localeFor(text)
         tts.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).build())
         tts.speak(text, TextToSpeech.QUEUE_ADD, null, "reply-${System.nanoTime()}")
+    }
+
+    private fun localeFor(text: String): Locale {
+        if (engineDefaultLocale == null) {
+            engineDefaultLocale = runCatching { tts.defaultVoice?.locale ?: tts.defaultLanguage }.getOrNull()
+        }
+        val desired = if (JAPANESE.containsMatchIn(text)) Locale.JAPANESE else Locale.getDefault()
+        val voices = runCatching { tts.voices }.getOrNull().orEmpty().map { voice ->
+            TtsVoiceOption(
+                locale = voice.locale,
+                quality = voice.quality,
+                latency = voice.latency,
+                networkRequired = voice.isNetworkConnectionRequired,
+                installed = TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in voice.features,
+            )
+        }
+        val preferred = buildList {
+            engineDefaultLocale?.let(::add)
+            val configured = context.resources.configuration.locales
+            for (index in 0 until configured.size()) add(configured[index])
+            val system = LocaleList.getDefault()
+            for (index in 0 until system.size()) add(system[index])
+        }
+        return chooseTtsLocale(
+            desired = desired,
+            availability = runCatching { tts.isLanguageAvailable(desired) }
+                .getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED),
+            voices = voices,
+            preferredLocales = preferred,
+        )
     }
 
     fun stop() {
