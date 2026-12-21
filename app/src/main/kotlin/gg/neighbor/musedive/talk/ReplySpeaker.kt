@@ -46,7 +46,11 @@ class ReplySpeaker(private val context: Context) {
             _speaking.value = true
             audio.requestAudioFocus(focus)
         }
-        tts.language = if (JAPANESE.containsMatchIn(text)) Locale.JAPANESE else Locale.getDefault()
+        tts.language = when {
+            KANA.containsMatchIn(text) -> Locale.JAPANESE
+            HANZI.containsMatchIn(text) -> Locale.SIMPLIFIED_CHINESE
+            else -> Locale.getDefault()
+        }
         tts.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).build())
         tts.speak(text, TextToSpeech.QUEUE_ADD, null, "reply-${System.nanoTime()}")
     }
@@ -75,7 +79,10 @@ class ReplySpeaker(private val context: Context) {
     }
 
     private companion object {
-        /** Kana or kanji: the reply is Japanese whatever the phone's language. */
-        val JAPANESE = Regex("[\\u3040-\\u30ff\\u4e00-\\u9fff]")
+        /** Kana: the reply is Japanese whatever the phone's language. Kanji alone is
+         *  ambiguous (Chinese replies use hanzi too), so hanzi without kana is read
+         *  as Simplified Chinese instead of being misread as Japanese. */
+        val KANA = Regex("[\\u3040-\\u30ff\\u31f0-\\u31ff\\uff66-\\uff9f]")
+        val HANZI = Regex("[\\u4e00-\\u9fff]")
     }
 }
