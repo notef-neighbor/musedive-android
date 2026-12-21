@@ -6,4 +6,10 @@
     <string name="details_keep">Keep pairing</string>
     <string name="language_english" translatable="false">English</string>
     <string name="language_japanese" translatable="false">日本語</string>
+    <string name="details_cursor">Cursor</string>
+    <string name="details_cursor_body">The pointer Muse moves while operating the phone. Choose an image to replace the orange arrow; it is centred on the tap point.</string>
+    <string name="details_cursor_choose">Choose cursor image</string>
+    <string name="details_cursor_reset">Use the orange arrow</string>
+    <string name="details_cursor_custom">Custom image</string>
+    <string name="details_cursor_default">Orange arrow (default)</string>
 </resources>
