@@ -37,6 +37,17 @@ class AppPrefs(context: Context) {
         resident.value = value
     }
 
+    private val _cursorImage = MutableStateFlow(prefs.getString(CURSOR_IMAGE, null))
+    /** Path of the owner's custom cursor image in app-private storage, or null for the default arrow. */
+    val cursorImage: StateFlow<String?> = _cursorImage.asStateFlow()
+
+    fun setCursorImage(path: String?) {
+        prefs.edit().apply {
+            if (path == null) remove(CURSOR_IMAGE) else putString(CURSOR_IMAGE, path)
+        }.apply()
+        _cursorImage.value = path
+    }
+
     private val _policy = MutableStateFlow(
         OwnerPolicy(prefs.getBoolean(PAUSED, false), prefs.getStringSet(BLOCKED, emptySet()).orEmpty().toSet()),
     )
@@ -71,5 +82,6 @@ class AppPrefs(context: Context) {
         const val BLOCKED = "blocked_packages"
         const val AGREED = "disclosure_agreed"
         const val SHOULD_RUN = "should_run"
+        const val CURSOR_IMAGE = "cursor_image"
     }
 }

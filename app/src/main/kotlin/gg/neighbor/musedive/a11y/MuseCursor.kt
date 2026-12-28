@@ -3,10 +3,12 @@
 
 package gg.neighbor.musedive.a11y
 
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
+import android.graphics.RectF
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -15,6 +17,8 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.view.WindowManager.LayoutParams as Params
+import gg.neighbor.musedive.CursorImage
+import gg.neighbor.musedive.museDive
 
 internal class CursorMotion(
     val start: Long, private val x0: Float, private val y0: Float,
@@ -88,7 +92,10 @@ class MuseCursor(private val service: PilotAccessibilityService) {
     }
 
     private inner class Pointer : View(service) {
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeJoin = Paint.Join.ROUND }
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            strokeJoin = Paint.Join.ROUND
+            isFilterBitmap = true
+        }
         private val origin = IntArray(2)
         private val density = resources.displayMetrics.density
         private val arrow = Path().apply {
@@ -100,6 +107,23 @@ class MuseCursor(private val service: PilotAccessibilityService) {
             lineTo(15f, 16f)
             lineTo(24f, 15f)
             close()
+        }
+        private val dest = RectF()
+        // The custom image is decoded once per path change; a failed decode is
+        // remembered too, so a broken file falls back to the arrow without
+        // retrying on every frame.
+        private var imagePath: String? = null
+        private var image: Bitmap? = null
+        private var imageLoaded = false
+
+        private fun customImage(): Bitmap? {
+            val path = service.museDive.prefs.cursorImage.value
+            if (!imageLoaded || path != imagePath) {
+                imagePath = path
+                image = CursorImage.load(path)
+                imageLoaded = true
+            }
+            return image
         }
 
         init {
@@ -125,20 +149,33 @@ class MuseCursor(private val service: PilotAccessibilityService) {
             val x = m.x(now) / density
             val y = m.y(now) / density
             canvas.translate(x, y)
-            canvas.scale(if (x + 26 > width / density) -1f else 1f, if (y + 31 > height / density) -1f else 1f)
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = 4f
-            paint.color = 0xFF321A14.toInt()
-            paint.alpha = (125 * alpha).toInt()
-            canvas.drawPath(arrow, paint)
-            paint.strokeWidth = 2.5f
-            paint.color = android.graphics.Color.WHITE
-            paint.alpha = (255 * alpha).toInt()
-            canvas.drawPath(arrow, paint)
-            paint.style = Paint.Style.FILL
-            paint.color = ORANGE
-            paint.alpha = (255 * alpha).toInt()
-            canvas.drawPath(arrow, paint)
+            val custom = customImage()
+            if (custom != null) {
+                // Centred on the tap point, fitted into a 28dp box; no edge
+                // flip, the centre is the hotspot wherever it lands.
+                val scale = 28f / maxOf(custom.width, custom.height)
+                val w = custom.width * scale
+                val h = custom.height * scale
+                dest.set(-w / 2, -h / 2, w / 2, h / 2)
+                paint.style = Paint.Style.FILL
+                paint.alpha = (255 * alpha).toInt()
+                canvas.drawBitmap(custom, null, dest, paint)
+            } else {
+                canvas.scale(if (x + 26 > width / density) -1f else 1f, if (y + 31 > height / density) -1f else 1f)
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = 4f
+                paint.color = 0xFF321A14.toInt()
+                paint.alpha = (125 * alpha).toInt()
+                canvas.drawPath(arrow, paint)
+                paint.strokeWidth = 2.5f
+                paint.color = android.graphics.Color.WHITE
+                paint.alpha = (255 * alpha).toInt()
+                canvas.drawPath(arrow, paint)
+                paint.style = Paint.Style.FILL
+                paint.color = ORANGE
+                paint.alpha = (255 * alpha).toInt()
+                canvas.drawPath(arrow, paint)
+            }
             // No frames are needed while a stationary pointer waits for the fade.
             val age = now - m.start
             val still = if (m.swipe) age >= m.hold else age >= m.secondTap + 380

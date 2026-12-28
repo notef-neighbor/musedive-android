@@ -3,6 +3,9 @@
 
 package gg.neighbor.musedive.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -32,6 +35,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import gg.neighbor.musedive.AppStatus
 import gg.neighbor.musedive.BuildConfig
+import gg.neighbor.musedive.CursorImage
 import gg.neighbor.musedive.R
 import gg.neighbor.musedive.a11y.AppLauncher
 import gg.neighbor.musedive.cue.Notifications
@@ -57,6 +61,10 @@ fun DetailsScreen(setup: SetupState, onBack: () -> Unit, onPair: () -> Unit, onS
     val reply by app.status.reply.collectAsState()
     val hasTurn = heard.isNotBlank() || reply.isNotBlank()
     val policy by app.prefs.policy.collectAsState()
+    val cursorImage by app.prefs.cursorImage.collectAsState()
+    val pickCursor = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) CursorImage.save(context, uri)?.let(app.prefs::setCursorImage)
+    }
     val running by MuseLinkService.running.collectAsState()
     val apps = remember {
         AppLauncher(context).apps().filter { it.packageName != context.packageName }.sortedBy { it.label.lowercase() }
@@ -144,6 +152,26 @@ fun DetailsScreen(setup: SetupState, onBack: () -> Unit, onPair: () -> Unit, onS
                 }
             }
             item {
+                SectionHeading(if (hasTurn) "07" else "06", stringResource(R.string.details_cursor))
+                Text(stringResource(R.string.details_cursor_body), style = MuseType.note)
+                Module {
+                    val cursorState = stringResource(
+                        if (cursorImage != null) R.string.details_cursor_custom
+                        else R.string.details_cursor_default,
+                    )
+                    StatusRow(stringResource(R.string.details_cursor), cursorImage != null, cursorState, cursorState)
+                    ActionRow(stringResource(R.string.details_cursor_choose), {
+                        pickCursor.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                        )
+                    }, outward = false)
+                    if (cursorImage != null) {
+                        ActionRow(stringResource(R.string.details_cursor_reset), {
+                            CursorImage.clear(context)
+                            app.prefs.setCursorImage(null)
+                        }, outward = false)
+                    }
+                }
                 Text(stringResource(R.string.details_version, BuildConfig.VERSION_NAME),
                     Modifier.padding(vertical = Space.xl), style = MuseType.small)
             }

@@ -4,4 +4,10 @@
     <string name="details_last_turn">前回の会話</string>
     <string name="details_confirm_forget">ペアリングを消しますか？ 次に接続するときは、もう一度ペアリングが必要です。</string>
     <string name="details_keep">ペアリングを残す</string>
+    <string name="details_cursor">カーソル</string>
+    <string name="details_cursor_body">Muse が操作中に動かすポインタです。画像を選ぶとオレンジの矢印の代わりに表示され、タップ位置が画像の中心になります。</string>
+    <string name="details_cursor_choose">カーソル画像を選ぶ</string>
+    <string name="details_cursor_reset">オレンジの矢印に戻す</string>
+    <string name="details_cursor_custom">カスタム画像</string>
+    <string name="details_cursor_default">オレンジの矢印（標準）</string>
 </resources>
