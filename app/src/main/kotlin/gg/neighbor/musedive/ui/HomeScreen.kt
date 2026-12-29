@@ -75,7 +75,7 @@ internal fun HomePanel(home: HomeModel, banner: Finish?, dismiss: () -> Unit, de
         Column(Modifier.widthIn(max = 480.dp).fillMaxSize().padding(horizontal = Space.side, vertical = Space.l),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("musedive for android", Modifier.weight(1f), style = MuseType.mono, color = ink)
+                Text(stringResource(R.string.home_brand), Modifier.weight(1f), style = MuseType.mono, color = ink)
                 Key(stringResource(R.string.home_details), details)
             }
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {

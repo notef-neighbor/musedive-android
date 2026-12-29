@@ -1,0 +1,11 @@
+<resources>
+    <string name="home_brand">musedive for android</string>
+    <string name="mode_boot">boot</string>
+    <string name="mode_idle">idle</string>
+    <string name="mode_listening">listening</string>
+    <string name="mode_thinking">thinking</string>
+    <string name="mode_working">working</string>
+    <string name="mode_speaking">speaking</string>
+    <string name="mode_error">error</string>
+    <string name="mode_off">off</string>
+</resources>
