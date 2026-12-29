@@ -11,6 +11,9 @@ import android.content.Intent
 import android.net.Uri
 import android.util.Log
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -164,6 +167,33 @@ private fun ScanPairing(busy: Boolean, setBusy: (Boolean) -> Unit, onBack: () ->
     val paired by context.museDive.pairing.paired.collectAsState()
     var message by remember { mutableStateOf<String?>(null) }
     val failure = stringResource(R.string.qr_error)
+    val localScan = rememberLauncherForActivityResult(ScanContract()) { scan ->
+        val raw = scan.contents
+        if (raw == null) {
+            message = null
+            setBusy(false)
+        } else {
+            setBusy(true)
+            scope.launch {
+                try {
+                    message = context.getString(R.string.pair_checking)
+                    val bytes = raw.toByteArray(Charsets.UTF_8)
+                    val result = try {
+                        PairingImport.importBytes(context, bytes, newOnly = true)
+                    } finally {
+                        bytes.fill(0)
+                    }
+                    message = context.getString(importText(result), (result as? PairingImport.Result.Paired)?.vmName ?: "")
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    message = context.getString(R.string.qr_error_detail, e.javaClass.simpleName)
+                } finally {
+                    setBusy(false)
+                }
+            }
+        }
+    }
     if (paired && !busy) {
         Module {
             if (message != null) {
@@ -192,7 +222,23 @@ private fun ScanPairing(busy: Boolean, setBusy: (Boolean) -> Unit, onBack: () ->
         }
     }
     Spacer(Modifier.height(Space.s))
-    PairKey(stringResource(R.string.qr_scan), {
+    PairKey(stringResource(R.string.qr_scan_local), {
+        setBusy(true)
+        message = null
+        try {
+            localScan.launch(ScanOptions()
+                .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                .setCaptureActivity(PrivateQrCaptureActivity::class.java)
+                .setOrientationLocked(false)
+                .setPrompt(context.getString(R.string.qr_scan))
+                .setBeepEnabled(false)
+                .setBarcodeImageEnabled(false))
+        } catch (e: Exception) {
+            setBusy(false)
+            message = context.getString(R.string.qr_error_detail, e.javaClass.simpleName)
+        }
+    }, enabled = !busy, fill = Signal.hero)
+    PairKey(stringResource(R.string.qr_scan_google), {
         setBusy(true)
         message = null
         scope.launch {
@@ -252,7 +298,9 @@ private suspend fun ensureBarcodeModule(
 ): String? {
     val client = if (activity != null) ModuleInstall.getClient(activity) else ModuleInstall.getClient(context)
     val available = try {
-        client.areModulesAvailable(scanner).awaitGms()?.areModulesAvailable()
+        val response = withTimeoutOrNull(10_000L) { client.areModulesAvailable(scanner).awaitGms() }
+            ?: return "module-timeout"
+        response.areModulesAvailable()
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -276,7 +324,8 @@ private suspend fun ensureBarcodeModule(
             .addApi(scanner)
             .setListener(listener)
             .build()
-        val response = client.installModules(request).awaitGms()
+        val response = withTimeoutOrNull(15_000L) { client.installModules(request).awaitGms() }
+            ?: return "module-timeout"
         if (response?.areModulesAlreadyInstalled() == true) return null
         val update = withTimeoutOrNull(MODULE_INSTALL_TIMEOUT_MS) { terminal.await() }
             ?: return "module-timeout"
