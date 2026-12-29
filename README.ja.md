@@ -1,6 +1,6 @@
 # MuseDive for Android
 
-[English](README.md)
+[English](README.md) · [简体中文](README.zh-CN.md)
 
 Muse に話しかけると、Muse が Android の電話を操作します。MuseDive は電話を自分の Muse にガジェット
 （「MuseDive Android」）として登録し、Muse の `phone.*` の指示をユーザー補助（アクセシビリティ）サービスで
