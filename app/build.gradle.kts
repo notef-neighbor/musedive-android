@@ -18,6 +18,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Keep the Redmi diagnostic build side-by-side with the signed upstream app.
+            applicationIdSuffix = ".redmitest"
+            versionNameSuffix = "-redmi-test"
+        }
         release {
             isMinifyEnabled = true
             vcsInfo.include = false
