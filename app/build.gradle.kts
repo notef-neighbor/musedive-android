@@ -18,6 +18,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Keep the Redmi diagnostic build side-by-side with the signed upstream app.
+            applicationIdSuffix = ".redmitest"
+            versionNameSuffix = "-redmi-test"
+        }
         release {
             isMinifyEnabled = true
             vcsInfo.include = false
@@ -47,6 +52,8 @@ android {
 }
 
 dependencies {
+    // Local QR scanner fallback for devices where Google Code Scanner is unavailable.
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     implementation(project(":core"))
     implementation(project(":avatar"))
     implementation(libs.kotlinx.coroutines.android)

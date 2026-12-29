@@ -1,0 +1,4 @@
+<resources>
+    <string name="qr_scan_local">Scan locally (no Google download)</string>
+    <string name="qr_scan_google">Scan with Google</string>
+</resources>
