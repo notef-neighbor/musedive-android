@@ -33,6 +33,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import gg.neighbor.musedive.R
 import gg.neighbor.musedive.avatar.MuseLook
 import gg.neighbor.musedive.avatar.MuseMode
 import kotlinx.coroutines.delay
@@ -62,7 +64,7 @@ fun DisplayPanel(
     )
 }
 
-/** The mode words printed under the face: fixed English, as on the gadget. */
+/** Stable English mode identifiers; localized labels are resolved in DisplayStrip. */
 fun modeWord(look: MuseLook): String =
     if (look.working && look.mode == MuseMode.THINKING) "working" else look.mode.name.lowercase()
 
@@ -76,7 +78,16 @@ fun DisplayStrip(look: MuseLook, accent: Color, legend: String, modifier: Modifi
     ) {
         Lamp(accent, lit = look.mode != MuseMode.OFF)
         Spacer(Modifier.width(Space.s))
-        Text(modeWord(look), style = MuseType.mono, color = ink, maxLines = 1)
+        val modeLabel = if (look.working && look.mode == MuseMode.THINKING) R.string.mode_working else when (look.mode) {
+            MuseMode.BOOT -> R.string.mode_boot
+            MuseMode.IDLE -> R.string.mode_idle
+            MuseMode.LISTENING -> R.string.mode_listening
+            MuseMode.THINKING -> R.string.mode_thinking
+            MuseMode.SPEAKING -> R.string.mode_speaking
+            MuseMode.ERROR -> R.string.mode_error
+            MuseMode.OFF -> R.string.mode_off
+        }
+        Text(stringResource(modeLabel), style = MuseType.mono, color = ink, maxLines = 1)
         Spacer(Modifier.weight(1f))
         Meter(look, accent)
         Spacer(Modifier.weight(1f))
