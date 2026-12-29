@@ -52,6 +52,8 @@ android {
 }
 
 dependencies {
+    // Local QR scanner fallback for devices where Google Code Scanner is unavailable.
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     implementation(project(":core"))
     implementation(project(":avatar"))
     implementation(libs.kotlinx.coroutines.android)
