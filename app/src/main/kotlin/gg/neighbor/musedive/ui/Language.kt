@@ -57,11 +57,11 @@ object Language {
 fun LanguagePicker(code: String = "01") {
     val context = LocalContext.current
     val activity = LocalActivity.current
-    val language = if (LocalConfiguration.current.locales[0].language == "ja") "ja" else "en"
+    val language = LocalConfiguration.current.locales[0].language.takeIf { it == "es" || it == "ja" } ?: "en"
     SectionHeading(code, stringResource(R.string.details_language))
     Module {
         Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-            for ((tag, label) in listOf("en" to R.string.language_english, "ja" to R.string.language_japanese)) {
+            for ((tag, label) in listOf("en" to R.string.language_english, "es" to R.string.language_spanish, "ja" to R.string.language_japanese)) {
                 val active = language == tag
                 Key(
                     stringResource(label),
@@ -76,3 +76,4 @@ fun LanguagePicker(code: String = "01") {
         }
     }
 }
+
