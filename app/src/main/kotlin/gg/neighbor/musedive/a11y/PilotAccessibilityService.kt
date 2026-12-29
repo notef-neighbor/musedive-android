@@ -7,6 +7,7 @@ import android.accessibilityservice.AccessibilityButtonController
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
 import android.os.SystemClock
+import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import gg.neighbor.musedive.link.MuseLinkService
 import gg.neighbor.musedive.museDive
@@ -14,8 +15,8 @@ import gg.neighbor.musedive.talk.TalkActivity
 import gg.neighbor.musedive.talk.TalkTrigger
 
 /**
- * MuseDive's hands and eyes on Android. It watches for payment windows, times the settle wait and answers the
- * accessibility button; reading and acting happen in [AccessibilityPhone] when a Muse command asks for it.
+ * MuseDive's hands and eyes on Android. Optional UI helpers must never take down the accessibility service:
+ * some Android vendor builds are stricter about accessibility overlays and button callbacks than AOSP.
  */
 class PilotAccessibilityService : AccessibilityService() {
     val cursor = MuseCursor(this)
@@ -31,19 +32,49 @@ class PilotAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        PaymentStop.dismiss(this)
+
+        // These features are optional. Isolate failures so an OEM-specific overlay or button issue does not
+        // crash the AccessibilityService itself (Android Settings then labels it "malfunctioning").
+        runCatching { PaymentStop.dismiss(this) }
+            .onFailure { Log.e(TAG, "Payment notification cleanup failed", it) }
+
         current = this
-        companionFace?.stop()
-        companionFace = MuseCompanion(this).also { it.start() }
+
+        companionFace?.let { old ->
+            runCatching { old.stop() }
+                .onFailure { Log.e(TAG, "Previous companion overlay cleanup failed", it) }
+        }
+        companionFace = runCatching { MuseCompanion(this).also { it.start() } }
+            .onFailure { Log.e(TAG, "Companion overlay startup failed; continuing without avatar", it) }
+            .getOrNull()
+
         lastEventMs = SystemClock.uptimeMillis()
-        accessibilityButtonController.registerAccessibilityButtonCallback(buttonCallback)
-        // Accessibility services are started by the system after a reboot and may start the link from the background.
-        val prefs = museDive.prefs
-        if (prefs.agreed.value && prefs.shouldRun && !MuseLinkService.running.value && !MuseLinkService.start(this, withMicrophone = false)) {
-            // Android refused the background start: an accessibility service may open an activity, and the
-            // invisible TalkActivity starts the link from the foreground.
-            runCatching {
-                startActivity(TalkTrigger.intent(this).putExtra(TalkActivity.EXTRA_START_ONLY, true))
+
+        runCatching {
+            accessibilityButtonController.registerAccessibilityButtonCallback(buttonCallback)
+        }.onFailure {
+            Log.e(TAG, "Accessibility button unavailable; service will continue without shortcut", it)
+        }
+
+        val prefs = runCatching { museDive.prefs }
+            .onFailure { Log.e(TAG, "Could not read app preferences during service startup", it) }
+            .getOrNull() ?: return
+
+        if (prefs.agreed.value && prefs.shouldRun && !MuseLinkService.running.value) {
+            val started = runCatching {
+                MuseLinkService.start(this, withMicrophone = false)
+            }.onFailure {
+                Log.e(TAG, "Could not start Muse link from AccessibilityService", it)
+            }.getOrDefault(false)
+
+            if (!started) {
+                // Android refused the background start: an accessibility service may open an activity, and the
+                // invisible TalkActivity starts the link from the foreground.
+                runCatching {
+                    startActivity(TalkTrigger.intent(this).putExtra(TalkActivity.EXTRA_START_ONLY, true))
+                }.onFailure {
+                    Log.e(TAG, "Could not open the link-start fallback activity", it)
+                }
             }
         }
     }
@@ -51,14 +82,21 @@ class PilotAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         lastEventMs = SystemClock.uptimeMillis()
         if (current !== this || event == null || !PaymentStop.matches(event.eventType, event.packageName)) return
+
         // Preserve shouldRun so the owner can restart the link by re-enabling accessibility.
-        disableSelf()
+        runCatching { disableSelf() }
+            .onFailure { Log.e(TAG, "Could not disable service after payment window", it) }
         clear()
-        stopService(Intent(this, MuseLinkService::class.java))
+        runCatching { stopService(Intent(this, MuseLinkService::class.java)) }
+            .onFailure { Log.e(TAG, "Could not stop Muse link after payment window", it) }
         runCatching { PaymentStop.remind(this) }
+            .onFailure { Log.e(TAG, "Could not show payment reminder", it) }
     }
 
-    override fun onInterrupt() = cursor.clear()
+    override fun onInterrupt() {
+        runCatching { cursor.clear() }
+            .onFailure { Log.e(TAG, "Could not clear accessibility cursor on interrupt", it) }
+    }
 
     override fun onUnbind(intent: Intent?): Boolean {
         clear()
@@ -71,14 +109,24 @@ class PilotAccessibilityService : AccessibilityService() {
     }
 
     private fun clear() {
-        companionFace?.stop()
+        companionFace?.let { face ->
+            runCatching { face.stop() }
+                .onFailure { Log.e(TAG, "Companion overlay cleanup failed", it) }
+        }
         companionFace = null
-        cursor.clear()
-        runCatching { accessibilityButtonController.unregisterAccessibilityButtonCallback(buttonCallback) }
+        runCatching { cursor.clear() }
+            .onFailure { Log.e(TAG, "Cursor cleanup failed", it) }
+        runCatching {
+            accessibilityButtonController.unregisterAccessibilityButtonCallback(buttonCallback)
+        }.onFailure {
+            Log.w(TAG, "Accessibility button callback was not registered or cannot be removed", it)
+        }
         if (current === this) current = null
     }
 
     companion object {
+        private const val TAG = "MuseDiveA11y"
+
         /** The connected service, or null while the owner has it turned off. */
         @Volatile var current: PilotAccessibilityService? = null
             private set
