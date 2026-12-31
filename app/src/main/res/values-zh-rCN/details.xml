@@ -1,0 +1,7 @@
+<resources>
+    <string name="details_language">语言</string>
+    <string name="details_link">连接</string>
+    <string name="details_last_turn">上次对话</string>
+    <string name="details_confirm_forget">忘记此次配对吗？你需要重新配对才能再次连接。</string>
+    <string name="details_keep">保留配对</string>
+</resources>
