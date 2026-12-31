@@ -1,0 +1,7 @@
+<resources>
+    <string name="details_language">Idioma</string>
+    <string name="details_link">Conexión</string>
+    <string name="details_last_turn">Última conversación</string>
+    <string name="details_confirm_forget">¿Olvidar este emparejamiento? Tendrás que emparejar otra vez para volver a conectar.</string>
+    <string name="details_keep">Mantener el emparejamiento</string>
+</resources>
