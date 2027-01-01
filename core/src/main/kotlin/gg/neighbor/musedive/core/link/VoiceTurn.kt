@@ -31,6 +31,12 @@ class VoiceTurn(
         data class Replied(val count: Int) : Outcome()
         data object NoReply : Outcome()
         data class Failed(val reason: Failure, val httpStatus: Int = 0) : Outcome()
+
+        fun summary(): String = when (this) {
+            is Replied -> "ok"
+            NoReply -> "no_reply"
+            is Failed -> if (httpStatus > 0) "${reason.name.lowercase()}_$httpStatus" else reason.name.lowercase()
+        }
     }
 
     enum class Failure { SUBSCRIBE, SEND, NO_ANSWER, REFUSED }
@@ -79,7 +85,7 @@ class VoiceTurn(
             if (!fresh && !subscribed) return Outcome.Failed(Failure.SUBSCRIBE, status)
             if (!fresh && status !in 200..299) return Outcome.Failed(Failure.SUBSCRIBE, status)
             val body = MuseVoiceNote.body(chat, nodeId, pcm)
-            val reply = session.request("POST", "/chat/stream", body, headers = headers("application/json"), timeoutMs = ACK_TIMEOUT_MS)
+            val reply = session.request("POST", "/chat/stream", body, headers = headers("application/json"), timeoutMs = UPLOAD_TIMEOUT_MS)
                 ?: return Outcome.Failed(Failure.NO_ANSWER)
             val ack = MuseChatAck.parse(reply.body, chat)
             if (reply.status !in 200..299 || ack == null) return Outcome.Failed(Failure.REFUSED, reply.status)
@@ -147,8 +153,10 @@ class VoiceTurn(
     )
 
     companion object {
-        /** How long Muse may take to acknowledge the note. */
+        /** How long Muse may take to acknowledge the subscribe stream. */
         const val ACK_TIMEOUT_MS = 20_000L
+        /** How long uploading the voice note and getting an ack may take on slow networks/VPNs. */
+        const val UPLOAD_TIMEOUT_MS = 40_000L
         /** How long Muse may take to start answering. */
         const val REPLY_TIMEOUT_MS = 60_000L
         /** Quiet after Muse's last reply that ends the turn (it may say more than once while it works the phone). */

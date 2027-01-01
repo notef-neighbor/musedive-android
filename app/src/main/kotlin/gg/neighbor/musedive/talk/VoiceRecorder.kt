@@ -31,7 +31,7 @@ class VoiceRecorder(private val context: Context) {
 
     /** Null when the microphone could not be opened (no permission, or another app holds it). */
     @SuppressLint("MissingPermission")
-    suspend fun record(): Note? = withContext(Dispatchers.IO) {
+    suspend fun record(autoStop: Boolean = false): Note? = withContext(Dispatchers.IO) {
         if (!permitted()) return@withContext null
         finish = false
         val rate = MuseVoiceNote.RATE
@@ -45,7 +45,7 @@ class VoiceRecorder(private val context: Context) {
             recorder.release()
             return@withContext null
         }
-        val detector = VoiceEndDetector(rate)
+        val detector = VoiceEndDetector(rate, autoStop = autoStop)
         val kept = ArrayList<ShortArray>()
         var skip = rate * SKIP_MS / 1000
         try {
@@ -71,11 +71,20 @@ class VoiceRecorder(private val context: Context) {
         val pcm = ShortArray(kept.sumOf { it.size })
         var at = 0
         kept.forEach { it.copyInto(pcm, at); at += it.size }
-        Note(pcm, detector.heardSpeech || (finish && pcm.isNotEmpty()))
+        if (!detector.heardSpeech || pcm.isEmpty()) {
+            return@withContext Note(ShortArray(0), heardSpeech = false)
+        }
+        val leadSamples = rate * LEAD_PAD_MS / 1000
+        val tailSamples = rate * TAIL_PAD_MS / 1000
+        val start = (detector.firstSpeechSample - leadSamples).coerceIn(0, pcm.size)
+        val end = (detector.lastSpeechSample + tailSamples).coerceIn(start, pcm.size)
+        Note(pcm.copyOfRange(start, end), heardSpeech = true)
     }
 
     private companion object {
         /** Drops the start tone from the note (the iPhone drops 0.4 s; Android's tone is shorter). */
         const val SKIP_MS = 300
+        const val LEAD_PAD_MS = 200
+        const val TAIL_PAD_MS = 300
     }
 }

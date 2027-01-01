@@ -16,6 +16,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Speaks Muse's replies with the phone's text-to-speech (Muse answers gadgets in text). */
 class ReplySpeaker(private val context: Context) {
@@ -24,8 +25,12 @@ class ReplySpeaker(private val context: Context) {
     private val _speaking = MutableStateFlow(false)
     val speaking: StateFlow<Boolean> = _speaking.asStateFlow()
     private val audio = context.getSystemService(AudioManager::class.java)
+    private val attributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_MEDIA)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+        .build()
     private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-        .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).build())
+        .setAudioAttributes(attributes)
         .build()
 
     private val tts: TextToSpeech = TextToSpeech(context) { status -> ready.complete(status == TextToSpeech.SUCCESS) }.apply {
@@ -39,16 +44,21 @@ class ReplySpeaker(private val context: Context) {
     }
 
     suspend fun speak(reply: String) {
-        if (!ready.await()) return
+        val ok = withTimeoutOrNull(INIT_TIMEOUT_MS) { ready.await() } == true
+        if (!ok) return
         val text = FinishNotice.speakable(reply).trim()
         if (text.isEmpty()) return
+        val wanted = if (JAPANESE.containsMatchIn(text)) Locale.JAPANESE else Locale.getDefault()
+        if (tts.setLanguage(wanted) < TextToSpeech.LANG_AVAILABLE) {
+            if (tts.setLanguage(Locale.getDefault()) < TextToSpeech.LANG_AVAILABLE) return
+        }
         if (pending.getAndIncrement() == 0) {
             _speaking.value = true
             audio.requestAudioFocus(focus)
         }
-        tts.language = if (JAPANESE.containsMatchIn(text)) Locale.JAPANESE else Locale.getDefault()
-        tts.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).build())
-        tts.speak(text, TextToSpeech.QUEUE_ADD, null, "reply-${System.nanoTime()}")
+        tts.setAudioAttributes(attributes)
+        val queued = tts.speak(text, TextToSpeech.QUEUE_ADD, null, "reply-${System.nanoTime()}")
+        if (queued != TextToSpeech.SUCCESS) finished()
     }
 
     fun stop() {
@@ -75,6 +85,7 @@ class ReplySpeaker(private val context: Context) {
     }
 
     private companion object {
+        const val INIT_TIMEOUT_MS = 5_000L
         /** Kana or kanji: the reply is Japanese whatever the phone's language. */
         val JAPANESE = Regex("[\\u3040-\\u30ff\\u4e00-\\u9fff]")
     }

@@ -160,23 +160,35 @@ class MuseChatTurn {
 }
 
 /** When a spoken turn is over: once speech has been heard and the room has gone quiet again, or at the length limit. */
-class VoiceEndDetector(private val rate: Int) {
+class VoiceEndDetector(private val rate: Int, private val autoStop: Boolean = true) {
     var heardSpeech = false
         private set
+    var firstSpeechSample = 0
+        private set
+    var lastSpeechSample = 0
+        private set
     private var noise: Double? = null
+    private var candidateStartSample = 0
     private var candidateSamples = 0
     private var quietSamples = 0
     private var totalSamples = 0
 
     fun feed(samples: ShortArray): Boolean {
         if (samples.isEmpty()) return false
+        val blockStart = totalSamples
         totalSamples += samples.size
-        val level = samples.sumOf { kotlin.math.abs(it.toDouble()) } / samples.size
-        val threshold = ((noise ?: 0.0) * 2.0).coerceIn(MIN_LEVEL, MAX_LEVEL)
-        if (level >= threshold) {
-            // One loud 100 ms block may just be the owner tapping the phone.
+        val rms = kotlin.math.sqrt(samples.sumOf { it.toDouble() * it.toDouble() } / samples.size)
+        val threshold = ((noise ?: 0.0) * 2.5).coerceIn(MIN_LEVEL, MAX_LEVEL)
+        if (rms >= threshold) {
+            if (candidateSamples == 0) candidateStartSample = blockStart
             candidateSamples += samples.size
-            if (candidateSamples >= rate / 5) heardSpeech = true
+            if (candidateSamples >= rate * SPEECH_MS / 1000) {
+                if (!heardSpeech) {
+                    heardSpeech = true
+                    firstSpeechSample = candidateStartSample
+                }
+                lastSpeechSample = totalSamples
+            }
             quietSamples = 0
         } else if (heardSpeech) {
             // Freeze the background estimate during speech so a pause cannot lower the threshold.
@@ -184,14 +196,15 @@ class VoiceEndDetector(private val rate: Int) {
         } else {
             candidateSamples = 0
             // Only learn from quieter blocks, without a calibration delay before the first word.
-            noise = noise?.let { it * 0.9 + level * 0.1 } ?: level
+            noise = noise?.let { it * 0.9 + rms * 0.1 } ?: rms
         }
-        return totalSamples >= rate * MAX_SECONDS || quietSamples >= rate * QUIET_SECONDS
+        return totalSamples >= rate * MAX_SECONDS || (autoStop && quietSamples >= rate * QUIET_SECONDS)
     }
 
     companion object {
-        private const val MIN_LEVEL = 220.0
-        private const val MAX_LEVEL = 700.0
+        private const val MIN_LEVEL = 320.0
+        private const val MAX_LEVEL = 900.0
+        private const val SPEECH_MS = 200
         const val QUIET_SECONDS = 1.2
         const val MAX_SECONDS = 20.0
     }

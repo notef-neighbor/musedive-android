@@ -46,6 +46,14 @@ class AppPrefs(context: Context) {
     /** The prominent disclosure was accepted; no accessibility step comes before it. */
     val agreed: StateFlow<Boolean> = _agreed.asStateFlow()
 
+    private val _accessibilityButton = MutableStateFlow(prefs.getBoolean(A11Y_BUTTON, false))
+    /** Opt-in floating accessibility button; off by default because Nubia/RedMagic hides the toggle when set in XML. */
+    val accessibilityButton: StateFlow<Boolean> = _accessibilityButton.asStateFlow()
+
+    private val _pushToTalk = MutableStateFlow(prefs.getBoolean(PUSH_TO_TALK, true))
+    /** Default true: tap once to record, tap again to send (avoids ambient/silence hallucinations). */
+    val pushToTalk: StateFlow<Boolean> = _pushToTalk.asStateFlow()
+
     /** The owner pressed Start and has not quit: the link comes back after a reboot. */
     var shouldRun: Boolean
         get() = prefs.getBoolean(SHOULD_RUN, false)
@@ -61,6 +69,23 @@ class AppPrefs(context: Context) {
         _policy.value = _policy.value.copy(blockedPackages = packages)
     }
 
+    var savedBluetoothName: String?
+        get() = prefs.getString(SAVED_BT_NAME, null)
+        set(value) {
+            if (value == null) prefs.edit().remove(SAVED_BT_NAME).apply()
+            else prefs.edit().putString(SAVED_BT_NAME, value).apply()
+        }
+
+    fun setAccessibilityButton(enabled: Boolean) {
+        prefs.edit().putBoolean(A11Y_BUTTON, enabled).apply()
+        _accessibilityButton.value = enabled
+    }
+
+    fun setPushToTalk(enabled: Boolean) {
+        prefs.edit().putBoolean(PUSH_TO_TALK, enabled).apply()
+        _pushToTalk.value = enabled
+    }
+
     fun setAgreed(agreed: Boolean) {
         prefs.edit().putBoolean(AGREED, agreed).apply()
         _agreed.value = agreed
@@ -71,5 +96,8 @@ class AppPrefs(context: Context) {
         const val BLOCKED = "blocked_packages"
         const val AGREED = "disclosure_agreed"
         const val SHOULD_RUN = "should_run"
+        const val SAVED_BT_NAME = "saved_bt_name"
+        const val A11Y_BUTTON = "a11y_button"
+        const val PUSH_TO_TALK = "push_to_talk"
     }
 }

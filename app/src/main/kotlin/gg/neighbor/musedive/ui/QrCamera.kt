@@ -14,14 +14,19 @@ import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.view.CameraController
 import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -54,10 +59,15 @@ internal fun QrCamera(onDismiss: () -> Unit, onError: (Int) -> Unit, onCode: (By
         val context = LocalContext.current
         val preview = remember(context) {
             PreviewView(context).apply {
-                implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                implementationMode = PreviewView.ImplementationMode.PERFORMANCE
                 scaleType = PreviewView.ScaleType.FIT_CENTER
             }
         }
+        val controller = remember(context) { LifecycleCameraController(context) }
+        var zoomRatio by remember { mutableFloatStateOf(1f) }
+        var torchOn by remember { mutableStateOf(false) }
+        var hasFlash by remember { mutableStateOf(false) }
+        var maxZoom by remember { mutableFloatStateOf(1f) }
         var showHelp by remember { mutableStateOf(false) }
         LaunchedEffect(preview) {
             delay(10_000)
@@ -65,13 +75,55 @@ internal fun QrCamera(onDismiss: () -> Unit, onError: (Int) -> Unit, onCode: (By
         }
         Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding().padding(Space.m)) {
             Text(stringResource(if (showHelp) R.string.qr_aim_help else R.string.qr_aim), color = Color.White, style = MuseType.note)
-            AndroidView({ preview }, Modifier.fillMaxWidth().weight(1f))
+            Box(Modifier.fillMaxWidth().weight(1f)) {
+                AndroidView({ preview }, Modifier.fillMaxSize())
+                Box(
+                    Modifier
+                        .align(Alignment.Center)
+                        .fillMaxWidth(0.72f)
+                        .aspectRatio(1f)
+                        .border(BorderStroke(2.dp, Color.White.copy(alpha = 0.6f)), RoundedCornerShape(12.dp)),
+                )
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = Space.s),
+                horizontalArrangement = Arrangement.spacedBy(Space.s),
+            ) {
+                for (targetZoom in listOf(1f, 2f, 3f)) {
+                    if (targetZoom == 1f || maxZoom >= targetZoom) {
+                        val active = kotlin.math.abs(zoomRatio - targetZoom) < 0.25f
+                        Key(
+                            "${targetZoom.toInt()}×",
+                            {
+                                zoomRatio = targetZoom
+                                controller.setZoomRatio(targetZoom)
+                            },
+                            Modifier.weight(1f),
+                            fill = if (active) Color.White.copy(alpha = 0.25f) else null,
+                        )
+                    }
+                }
+                if (hasFlash) {
+                    Key(
+                        stringResource(if (torchOn) R.string.qr_torch_off else R.string.qr_torch_on),
+                        {
+                            val next = !torchOn
+                            torchOn = next
+                            controller.enableTorch(next)
+                        },
+                        Modifier.weight(1f),
+                    )
+                }
+            }
             Key(stringResource(R.string.back), onDismiss, Modifier.fillMaxWidth())
         }
         LaunchedEffect(owner, preview) {
             owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 val result = try {
-                    scan(preview, owner)
+                    scan(preview, owner, controller) { info ->
+                        hasFlash = info.hasFlashUnit()
+                        maxZoom = info.zoomState.value?.maxZoomRatio ?: 1f
+                    }
                 } catch (_: TimeoutCancellationException) {
                     Scan.Error(R.string.qr_camera_timeout)
                 } catch (e: CancellationException) {
@@ -101,12 +153,16 @@ internal fun cameraErrorText(code: Int): Int = when (code) {
     else -> R.string.qr_camera_error
 }
 
-private suspend fun scan(preview: PreviewView, owner: LifecycleOwner): Scan {
+private suspend fun scan(
+    preview: PreviewView,
+    owner: LifecycleOwner,
+    controller: LifecycleCameraController = LifecycleCameraController(preview.context),
+    onReady: (androidx.camera.core.CameraInfo) -> Unit = {},
+): Scan {
     val context = preview.context
     if (context.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
         return Scan.Error(R.string.qr_permission)
     }
-    val controller = LifecycleCameraController(context)
     val worker = Executors.newSingleThreadExecutor()
     val decoder = QrDecoder()
     val ready = CompletableDeferred<Unit>()
@@ -132,7 +188,7 @@ private suspend fun scan(preview: PreviewView, owner: LifecycleOwner): Scan {
             controller.imageAnalysisBackpressureStrategy = ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST
             controller.imageAnalysisResolutionSelector = ResolutionSelector.Builder()
                 .setResolutionStrategy(ResolutionStrategy(
-                    Size(1280, 960), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER,
+                    Size(1920, 1440), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER,
                 )).build()
             controller.setImageAnalysisAnalyzer(worker) { image ->
                 try {
@@ -150,7 +206,10 @@ private suspend fun scan(preview: PreviewView, owner: LifecycleOwner): Scan {
             }
             preview.controller = controller
             controller.bindToLifecycle(owner)
-            controller.cameraInfo?.cameraState?.observe(owner, observer)
+            controller.cameraInfo?.let { info ->
+                onReady(info)
+                info.cameraState.observe(owner, observer)
+            }
             ready.await()
         }
         return result.await()
