@@ -34,6 +34,7 @@ import gg.neighbor.musedive.AppStatus
 import gg.neighbor.musedive.BuildConfig
 import gg.neighbor.musedive.R
 import gg.neighbor.musedive.a11y.AppLauncher
+import gg.neighbor.musedive.a11y.PilotAccessibilityService
 import gg.neighbor.musedive.cue.Notifications
 import gg.neighbor.musedive.link.MuseLinkService
 import gg.neighbor.musedive.museDive
@@ -57,6 +58,8 @@ fun DetailsScreen(setup: SetupState, onBack: () -> Unit, onPair: () -> Unit, onS
     val reply by app.status.reply.collectAsState()
     val hasTurn = heard.isNotBlank() || reply.isNotBlank()
     val policy by app.prefs.policy.collectAsState()
+    val pushToTalk by app.prefs.pushToTalk.collectAsState()
+    val a11yButton by app.prefs.accessibilityButton.collectAsState()
     val running by MuseLinkService.running.collectAsState()
     val apps = remember {
         AppLauncher(context).apps().filter { it.packageName != context.packageName }.sortedBy { it.label.lowercase() }
@@ -96,6 +99,11 @@ fun DetailsScreen(setup: SetupState, onBack: () -> Unit, onPair: () -> Unit, onS
                         }
                     }
                     Toggle(stringResource(R.string.home_pause), policy.paused, app.prefs::setPaused)
+                    Toggle(stringResource(R.string.details_push_to_talk), pushToTalk, app.prefs::setPushToTalk)
+                    Toggle(stringResource(R.string.details_a11y_button), a11yButton) { on ->
+                        app.prefs.setAccessibilityButton(on)
+                        PilotAccessibilityService.current?.applyAccessibilityButton(on)
+                    }
                 }
                 SectionHeading("03", stringResource(R.string.details_setup))
                 Module {

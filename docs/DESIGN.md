@@ -532,3 +532,7 @@ Deliberately not used: Hilt/Dagger, Retrofit, Room, Firebase or any analytics/cr
 5. Talking: triggers, recording, voice turn, TTS, cues.
 6. BLE peripheral pairing.
 7. Onboarding polish, Japanese strings, `docs/API-REFERENCE.md` for the tools, `THIRD_PARTY_NOTICES.md`.
+
+## 18. Deferred Architecture Notes
+
+- **Cloudflare Worker MCP bridge (Issue #13):** An alternative single-phone transport that connects MuseDive over an outbound WebSocket to a Cloudflare Worker Durable Object acting as a custom MCP connector, bypassing BLE gadget pairing entirely. Kept as a separate future branch/PR so the core Noise-over-HTTPS Muse Gadget link stays self-contained and zero-infrastructure.

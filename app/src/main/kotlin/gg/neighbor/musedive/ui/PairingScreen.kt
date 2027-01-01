@@ -255,7 +255,11 @@ private fun showBluetoothPairing(bluetoothOnly: Boolean): Boolean {
         Key(modifier = Modifier.padding(top = 8.dp), onClick = { current.stop() }) { Text(stringResource(R.string.pair_ble_stop)) }
     }
     val line = when (state) {
-        BlePairingPeripheral.State.Advertising -> stringResource(R.string.pair_ble_waiting)
+        is BlePairingPeripheral.State.Advertising -> if (state.nameMatchesFilter) {
+            stringResource(R.string.pair_ble_waiting)
+        } else {
+            stringResource(R.string.pair_ble_rename_hint)
+        }
         BlePairingPeripheral.State.Connected -> stringResource(R.string.pair_ble_connected)
         is BlePairingPeripheral.State.Paired -> stringResource(R.string.pair_ok, state.vmName)
         is BlePairingPeripheral.State.Failed -> if (problem == null) stringResource(R.string.pair_ble_failed, state.reason) else null

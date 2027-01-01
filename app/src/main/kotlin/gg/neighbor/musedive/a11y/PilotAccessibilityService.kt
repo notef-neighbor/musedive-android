@@ -5,6 +5,7 @@ package gg.neighbor.musedive.a11y
 
 import android.accessibilityservice.AccessibilityButtonController
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Intent
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
@@ -36,7 +37,7 @@ class PilotAccessibilityService : AccessibilityService() {
         companionFace?.stop()
         companionFace = MuseCompanion(this).also { it.start() }
         lastEventMs = SystemClock.uptimeMillis()
-        accessibilityButtonController.registerAccessibilityButtonCallback(buttonCallback)
+        applyAccessibilityButton(prefs.accessibilityButton.value)
         // Accessibility services are started by the system after a reboot and may start the link from the background.
         val prefs = museDive.prefs
         if (prefs.agreed.value && prefs.shouldRun && !MuseLinkService.running.value && !MuseLinkService.start(this, withMicrophone = false)) {
@@ -68,6 +69,20 @@ class PilotAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         clear()
         super.onDestroy()
+    }
+
+    fun applyAccessibilityButton(enabled: Boolean) {
+        val info = serviceInfo ?: return
+        val flag = AccessibilityServiceInfo.FLAG_REQUEST_ACCESSIBILITY_BUTTON
+        val target = if (enabled) info.flags or flag else info.flags and flag.inv()
+        if (info.flags != target) {
+            info.flags = target
+            runCatching { serviceInfo = info }
+        }
+        runCatching {
+            if (enabled) accessibilityButtonController.registerAccessibilityButtonCallback(buttonCallback)
+            else accessibilityButtonController.unregisterAccessibilityButtonCallback(buttonCallback)
+        }
     }
 
     private fun clear() {

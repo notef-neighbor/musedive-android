@@ -173,5 +173,16 @@ class MuseVoiceTest {
         assertTrue(stopped, "a turn ends at the length limit however long one talks")
     }
 
+    @Test
+    fun pushToTalkDoesNotAutoStopOnQuietAndTracksSpeechBounds() {
+        val vad = VoiceEndDetector(16000, autoStop = false)
+        repeat(5) { assertFalse(vad.feed(tone(50))) }
+        repeat(3) { assertFalse(vad.feed(tone(1000))) }
+        assertTrue(vad.heardSpeech)
+        assertEquals(5 * 1600, vad.firstSpeechSample)
+        assertEquals(8 * 1600, vad.lastSpeechSample)
+        repeat(20) { assertFalse(vad.feed(tone(50))) }
+    }
+
     private fun row(s: String) = MuseChatRow.parse(s)
 }

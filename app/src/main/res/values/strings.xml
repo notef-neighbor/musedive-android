@@ -35,6 +35,9 @@
     <string name="talk_no_mic">MuseDive cannot use the microphone. Allow it in MuseDive first.</string>
     <string name="talk_nothing_heard">I didn\'t hear anything</string>
     <string name="talk_failed">Muse didn\'t answer. Try again.</string>
+    <string name="talk_failed_detail">Muse didn\'t answer (%1$s). Try again.</string>
+    <string name="details_push_to_talk">Push-to-talk (tap again to send)</string>
+    <string name="details_a11y_button">Accessibility button shortcut (off for RedMagic/Nubia)</string>
 
     <string name="work_working">Muse is working…</string>
     <string name="work_working_body">Muse is using your phone. Tap Stop to end it.</string>
@@ -144,6 +147,7 @@
     <string name="pair_ble_start">Start Bluetooth pairing</string>
     <string name="pair_ble_stop">Stop</string>
     <string name="pair_ble_waiting">Keep this screen open. In Muse on your other device, add a gadget.</string>
+    <string name="pair_ble_rename_hint">Waiting… If Muse does not see this phone, rename Bluetooth to start with MuseGadget- in Android Settings.</string>
     <string name="pair_ble_connected">The Muse app is connected…</string>
     <string name="pair_ble_failed">Bluetooth pairing stopped (%1$s)</string>
     <string name="pair_ble_token_invalid">That does not look like an SDK token (it starts with mgst_).</string>
@@ -194,4 +198,6 @@
     <string name="win_bad_code">File and code do not match. Retry or go back to choose another file.</string>
     <string name="win_erase">Delete last digit</string>
     <string name="win_unlock">Unlock and pair</string>
+    <string name="qr_torch_on">Light on</string>
+    <string name="qr_torch_off">Light off</string>
 </resources>

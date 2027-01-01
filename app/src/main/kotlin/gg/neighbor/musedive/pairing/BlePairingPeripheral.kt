@@ -45,7 +45,7 @@ import kotlinx.coroutines.launch
 class BlePairingPeripheral(private val context: Context, sdkToken: String) {
     sealed class State {
         data object Idle : State()
-        data object Advertising : State()
+        data class Advertising(val advertisedName: String, val nameMatchesFilter: Boolean) : State()
         data object Connected : State()
         data class Paired(val vmName: String) : State()
         data class Failed(val reason: String) : State()
@@ -80,16 +80,36 @@ class BlePairingPeripheral(private val context: Context, sdkToken: String) {
         val gatt = manager.openGattServer(context, callback) ?: return run { state.value = State.Failed("gatt_unavailable") }
         server = gatt
         gatt.addService(setupService())
+        val targetName = "MuseGadget-${responder.session.nodeId.takeLast(6)}"
+        val currentName = adapter.name.orEmpty()
+        val prefs = context.museDive.prefs
+        if (currentName.isNotEmpty() && !currentName.startsWith(MUSE_GADGET_PREFIX) && prefs.savedBluetoothName == null) {
+            prefs.savedBluetoothName = currentName
+        }
+        val renamed = if (currentName.startsWith(MUSE_GADGET_PREFIX)) {
+            true
+        } else {
+            @Suppress("DEPRECATION")
+            runCatching { adapter.setName(targetName) }.getOrDefault(false)
+        }
+        val effectiveName = if (renamed) targetName else currentName
         val settings = AdvertiseSettings.Builder()
             .setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
             .setConnectable(true)
             .setTimeout(0)
             .build()
-        val data = AdvertiseData.Builder().addServiceUuid(ParcelUuid(UUID.fromString(MuseBleConstants.SERVICE_UUID))).build()
-        val name = adapter.name.orEmpty()
-        val response = AdvertiseData.Builder().setIncludeDeviceName(name.toByteArray().size <= MAX_NAME_BYTES).build()
+        val data = AdvertiseData.Builder()
+            .addServiceUuid(ParcelUuid(UUID.fromString(MuseBleConstants.SERVICE_UUID)))
+            .addManufacturerData(LINK_MANUFACTURER_ID, byteArrayOf(LINK_MANUFACTURER_FLAG))
+            .build()
+        val response = AdvertiseData.Builder()
+            .setIncludeDeviceName(effectiveName.toByteArray().size <= MAX_NAME_BYTES)
+            .build()
         advertiser.startAdvertising(settings, data, response, advertising)
-        state.value = State.Advertising
+        state.value = State.Advertising(
+            advertisedName = effectiveName.ifEmpty { targetName },
+            nameMatchesFilter = effectiveName.startsWith(MUSE_GADGET_PREFIX) || effectiveName.startsWith(SHORT_PREFIX),
+        )
         scope.launch {
             delay(TIMEOUT_MS)
             if (state.value !is State.Paired) stop(State.Failed("timeout"))
@@ -100,8 +120,17 @@ class BlePairingPeripheral(private val context: Context, sdkToken: String) {
         runCatching { manager?.adapter?.bluetoothLeAdvertiser?.stopAdvertising(advertising) }
         runCatching { server?.close() }
         server = null
+        restoreBluetoothName()
         if (state.value !is State.Paired) state.value = final
         scope.cancel()
+    }
+
+    private fun restoreBluetoothName() {
+        val prefs = context.museDive.prefs
+        val original = prefs.savedBluetoothName ?: return
+        @Suppress("DEPRECATION")
+        runCatching { manager?.adapter?.setName(original) }
+        prefs.savedBluetoothName = null
     }
 
     private fun setupService(): BluetoothGattService {
@@ -135,7 +164,13 @@ class BlePairingPeripheral(private val context: Context, sdkToken: String) {
                     sending = false
                     responder.disconnected()
                 }
-                if (state.value is State.Connected) state.value = State.Advertising
+                if (state.value is State.Connected) {
+                    val name = runCatching { manager?.adapter?.name.orEmpty() }.getOrDefault("")
+                    state.value = State.Advertising(
+                        advertisedName = name,
+                        nameMatchesFilter = name.startsWith(MUSE_GADGET_PREFIX) || name.startsWith(SHORT_PREFIX),
+                    )
+                }
             }
         }
 
@@ -235,6 +270,10 @@ class BlePairingPeripheral(private val context: Context, sdkToken: String) {
         const val MAX_MTU = 185
         /** A legacy scan response holds 31 bytes; the name field takes 2 of them. */
         const val MAX_NAME_BYTES = 29
+        private const val MUSE_GADGET_PREFIX = "MuseGadget-"
+        private const val SHORT_PREFIX = "MG-"
+        private const val LINK_MANUFACTURER_ID = 0xFFFF
+        private const val LINK_MANUFACTURER_FLAG: Byte = 0x02
         const val TIMEOUT_MS = 10 * 60 * 1000L
         /** Lets the last notification reach the Muse app before the server closes. */
         const val LINGER_MS = 3_000L

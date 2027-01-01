@@ -11,6 +11,7 @@ import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
 import gg.neighbor.musedive.R
+import gg.neighbor.musedive.core.command.CommandTrace
 import gg.neighbor.musedive.core.cue.TalkPhase
 import gg.neighbor.musedive.core.cue.TalkPress
 import gg.neighbor.musedive.core.link.GadgetSession
@@ -85,11 +86,13 @@ class TalkController(
         audio.requestAudioFocus(listenFocus)
         Tones.listen()
         status.talk.value = TalkPhase.LISTENING
-        val note = recorder.record() ?: return tell(R.string.talk_no_mic)
+        val autoStop = !context.museDive.prefs.pushToTalk.value
+        val note = recorder.record(autoStop = autoStop) ?: return tell(R.string.talk_no_mic)
         audio.abandonAudioFocusRequest(listenFocus)
         if (!note.heardSpeech) return tell(R.string.talk_nothing_heard)
         status.talk.value = TalkPhase.SENDING
         status.heard.value = ""
+        val startedAt = System.currentTimeMillis()
         val outcome = VoiceTurn(
             session = live,
             onHeard = { heard ->
@@ -103,13 +106,19 @@ class TalkController(
                 scope.launch { speaker.speak(text) }
             },
         ).run(chat, node, note.pcm)
-        if (outcome is VoiceTurn.Outcome.Failed) tell(R.string.talk_failed)
+        val elapsed = (System.currentTimeMillis() - startedAt).coerceAtLeast(0L)
+        status.trace.note(CommandTrace.Entry("talk", outcome is VoiceTurn.Outcome.Replied, outcome.summary(), elapsed, startedAt))
+        if (outcome is VoiceTurn.Outcome.Failed) tellText(context.getString(R.string.talk_failed_detail, outcome.summary()))
         // Let the last reply be heard to the end before the turn is over.
         delay(SPEECH_START_MS)
         speaker.speaking.first { !it }
     }
 
     private fun tell(message: Int) {
+        Handler(Looper.getMainLooper()).post { Toast.makeText(context, message, Toast.LENGTH_SHORT).show() }
+    }
+
+    private fun tellText(message: String) {
         Handler(Looper.getMainLooper()).post { Toast.makeText(context, message, Toast.LENGTH_SHORT).show() }
     }
 

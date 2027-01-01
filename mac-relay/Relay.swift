@@ -119,13 +119,13 @@ final class Relay: NSObject, CBPeripheralManagerDelegate {
     func peripheralManager(_ peripheral: CBPeripheralManager, didAdd service: CBService, error: Error?) {
         guard error == nil else { fail("Cannot publish setup service.") }
         peripheral.startAdvertising([CBAdvertisementDataServiceUUIDsKey: [serviceID],
-                                     CBAdvertisementDataLocalNameKey: "MG-mac"])
+                                     CBAdvertisementDataLocalNameKey: "MuseGadget-mac"])
     }
 
     func peripheralManagerDidStartAdvertising(_ peripheral: CBPeripheralManager, error: Error?) {
         guard error == nil else { fail("Cannot advertise.") }
         pipe.send(word(0))
-        print("Open Muse on this Android phone and add MG-mac. Keep USB connected.")
+        print("Open Muse on this Android phone and add MuseGadget-mac. Keep USB connected.")
         fflush(stdout)
     }
 
